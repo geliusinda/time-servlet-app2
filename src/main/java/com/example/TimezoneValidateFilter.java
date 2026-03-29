@@ -10,7 +10,8 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.util.TimeZone;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 
 @WebFilter("/time")
 public class TimezoneValidateFilter implements Filter {
@@ -25,9 +26,7 @@ public class TimezoneValidateFilter implements Filter {
         String timezoneParam = req.getParameter("timezone");
 
         if (timezoneParam != null && !timezoneParam.isBlank()) {
-            String convertedTimezone = convertTimezone(timezoneParam);
-
-            if (!isValidTimezone(convertedTimezone)) {
+            if (!isValidTimezone(timezoneParam)) {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.setContentType("text/html; charset=UTF-8");
 
@@ -45,30 +44,22 @@ public class TimezoneValidateFilter implements Filter {
         chain.doFilter(request, response);
     }
 
-    private String convertTimezone(String timezoneParam) {
-        if (timezoneParam.startsWith("UTC")) {
-            return "GMT" + timezoneParam.substring(3);
-        }
-        return timezoneParam;
-    }
-
     private boolean isValidTimezone(String timezone) {
-        String[] availableIds = TimeZone.getAvailableIDs();
-        for (String id : availableIds) {
-            if (id.equals(timezone)) {
+        try {
+            if ("UTC".equals(timezone)) {
                 return true;
             }
-        }
 
-        if (timezone.startsWith("GMT+") || timezone.startsWith("GMT-")) {
-            try {
-                TimeZone tz = TimeZone.getTimeZone(timezone);
-                return !tz.getID().equals("GMT") || timezone.equals("GMT") || timezone.equals("UTC");
-            } catch (Exception e) {
-                return false;
+            if (timezone.startsWith("UTC")) {
+                String offset = timezone.substring(3);
+                ZoneOffset.of(offset);
+                return true;
             }
-        }
 
-        return timezone.equals("UTC") || timezone.equals("GMT");
+            ZoneId.of(timezone);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 }
